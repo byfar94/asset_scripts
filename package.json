@@ -9,15 +9,24 @@
     "status:dry": "node component_status.js --dry-run",
     "todo": "node component_status.js --todo --dry-run",
     "dashboard": "node dashboard.js",
+    "checklist": "node checklist.js",
+    "dashboard:lan": "node dashboard.js --lan",
     "add": "node add_components.js",
     "add:dry": "node add_components.js --dry-run",
     "remap:dry": "node meta_remap.js --dry-run",
-    "remap": "node meta_remap.js"
+    "remap": "node meta_remap.js",
+    "audio:dry": "node audio_generator.js --dry",
+    "audio:fix": "node audio_generator.js --fix",
+    "audio:go": "node audio_generator.js --go",
+    "encode:dry": "node video_encoder.js --dry-run",
+    "encode": "node video_encoder.js"
   },
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "dotenv": "^17.4.2"
+    "@anthropic-ai/sdk": "^0.131.0",
+    "dotenv": "^17.4.2",
+    "zod": "^4.6.5"
   }
 }

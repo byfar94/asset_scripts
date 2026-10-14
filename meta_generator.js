@@ -22,10 +22,11 @@ import { writeReportFile } from "./lib/report.js";
 const args = parseArgs(process.argv.slice(2));
 const ROOT_DIR = args.value("--folder") ?? DEFAULT_ROOT;
 
-// `--retitle` refreshes title_hpc/documentation_hpc on meta.json files that already
-// exist, re-deriving them from the (possibly renamed) component folder name. Every
-// other field is preserved verbatim — this is the only mode that touches an existing
-// file, and it touches nothing else. Without it, existing files are left alone.
+// `--retitle` refreshes title_hpc on meta.json files that already exist, re-deriving
+// it from the (possibly renamed) component folder name. documentation_hpc is never
+// touched — it holds hand-written EMR documentation text, not a copy of the title.
+// Every other field is preserved verbatim — this is the only mode that touches an
+// existing file, and it touches nothing else. Without it, existing files are left alone.
 const RETITLE = args.has("--retitle");
 
 // `--dry-run` reports exactly what would change without writing anything. Worth using
@@ -168,10 +169,11 @@ async function processLeaf(leaf, config, domainKey) {
   }
 }
 
-// Rewrites only title_hpc/documentation_hpc from the folder name. The file is read,
-// those two keys are replaced in place, and everything else — hand-tuned reps, holds,
-// booleans, unknown keys added later — is written back untouched. Key order is
-// preserved because both keys already exist in every generated file.
+// Rewrites only title_hpc from the folder name. The file is read, that key is
+// replaced in place, and everything else — documentation_hpc (hand-written EMR text),
+// hand-tuned reps, holds, booleans, unknown keys added later — is written back
+// untouched. Key order is preserved because title_hpc already exists in every
+// generated file.
 async function retitleExisting(metaPath, name, domainKey) {
   let existing;
   try {
@@ -191,9 +193,6 @@ async function retitleExisting(metaPath, name, domainKey) {
   if (existing.title_hpc !== label) {
     changes.push(`title_hpc: "${existing.title_hpc}" → "${label}"`);
   }
-  if (existing.documentation_hpc !== label) {
-    changes.push(`documentation_hpc: "${existing.documentation_hpc}" → "${label}"`);
-  }
 
   if (changes.length === 0) {
     report.unchanged.push({ file: metaPath, domain: domainKey });
@@ -208,7 +207,7 @@ async function retitleExisting(metaPath, name, domainKey) {
     return;
   }
 
-  const updated = { ...existing, title_hpc: label, documentation_hpc: label };
+  const updated = { ...existing, title_hpc: label };
 
   try {
     await fs.promises.writeFile(metaPath, JSON.stringify(updated, null, 2));

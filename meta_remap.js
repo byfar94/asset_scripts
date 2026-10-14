@@ -16,8 +16,8 @@ import path from "node:path";
 // taxonomy shift touches. Jobs it has run so far, for reference:
 //
 //   { field: "exercise_type", from: "stretch", to: "prom"        }
-//   { field: "equipment",     from: "putty",   to: "theraputty"  }
 //   { field: "equipment",     from: "band",    to: "rubber_band" }
+//   { field: "equipment", ... to: "resistance_band" / "putty" }  (2026-10-13: brand names removed)
 
 const REMAP = { field: "", from: "", to: "" };
 
@@ -49,7 +49,7 @@ const DRY_RUN = args.includes("--dry-run");
 // These three must keep agreeing with the generator and with the backend seeder
 // (server/src/scripts/runSeed.ts) on what counts as a component.
 
-const ASSET_SUBFOLDERS = new Set(["final", "original", "bg_removed", "audio"]);
+const ASSET_SUBFOLDERS = new Set(["final", "original", "bg_removed", "audio", "web"]);
 
 // A component leaf is a directory containing a `final/` folder. Recursion stops
 // at a leaf, so asset subfolders are never treated as hierarchy.
@@ -155,7 +155,7 @@ async function walk() {
     console.error(
       "Nothing to remap: fill in the REMAP const at the top of this file.",
     );
-    console.error('  e.g. { field: "equipment", from: "putty", to: "theraputty" }');
+    console.error('  e.g. { field: "equipment", from: "band", to: "rubber_band" }');
     process.exit(1);
   }
 

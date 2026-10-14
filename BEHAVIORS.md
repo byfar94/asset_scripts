@@ -32,8 +32,9 @@ into the **current working directory**.
   files inside `final/` has no effect on any field.
 - **A rename does not refresh an existing title.** Because existing files are
   skipped, `title_hpc` stays frozen until you run `--retitle`.
-- `--retitle` rewrites **only** `title_hpc` and `documentation_hpc` from the
-  folder name; every other field, key order included, is preserved. It is
+- `--retitle` rewrites **only** `title_hpc` from the folder name.
+  `documentation_hpc` is never touched (it holds hand-written EMR documentation
+  text); every other field, key order included, is preserved. It is
   idempotent — and it will flatten hand-tuned titles that intentionally differ
   from the folder name, so preview with `--dry-run` first.
 - `--dry-run` writes nothing but still produces the report.
@@ -171,6 +172,13 @@ Run with `npm run status` (writes CSVs), `npm run status:dry` or `npm run todo`
   pending, because some final images never pass through bg_removed.
 - **Video is optional.** No video in `original/` → the video/caption/audio
   cells are `n/a`, not pending.
+- **`video_web` is the encoded copy** (`web/`, written by `video_encoder.js`).
+  `pending (run npm run encode)` while `final/` has a master and `web/` has
+  nothing; `pending (stale, …)` when the master is newer than the copy;
+  `error` with two videos in `web/`. The seeder uploads from `web/` only, so
+  `seed_status` predicts `video not encoded` for an unencoded component.
+  (The status columns still work this way. Whether a component is *supposed*
+  to have a video is only used by `checklist.js`, below.)
 - **`seed_status` predicts the backend seeder** in its own words:
   `pending: <skip reason>`, `error: <fail reason>`, `complete`, or
   `n/a: no meta.json` (the seeder only discovers folders with a `meta.json`).
@@ -181,7 +189,10 @@ Run with `npm run status` (writes CSVs), `npm run status:dry` or `npm run todo`
   says what the seeder will actually do (it does not see `aduio/`).
 - `issues` is never blocking: folder case/typos, extra subfolders, CapCut temp
   folders, folder-vs-meta mismatches, more than one video or `(d)` image in
-  final, stray files, duplicate titles/folder names.
+  final, stray files, duplicate titles/folder names, and the `web/` checks
+  (master with no web copy, stale copy, more than one video in `web/`,
+  non-video file in `web/`, and a `web/` video carrying the Finder "hidden"
+  flag — present on disk but invisible in Finder; fix with `chflags nohidden`).
 - `--folder <root>` and `--out <dir>` override the tree and output folder.
   Rehearsing on a copy with `--folder` defaults `--out` to a sibling of that
   copy, so the real CSVs are untouched.
@@ -194,6 +205,8 @@ Run with `npm run add:dry` first, then `npm run add`.
   `meta.json` and the summary with the `wx` flag (fail-if-exists), and never
   writes inside a directory that existed before the run. Nothing under the
   asset root is deleted, renamed or overwritten.
+- Creates the five asset subfolders — `final`, `bg_removed`, `original`,
+  `audio`, `web` — empty. `web/` is for `video_encoder.js` only.
 - Reads `~/Documents/Hand_Theracraft/component_status/new_components.csv`. If it is missing a
   header-only template is written. Columns: `name, domain, body_part,
   exercise_type, contraction_type, equipment, splint_type,
@@ -201,7 +214,7 @@ Run with `npm run add:dry` first, then `npm run add`.
   soft_tissue_type, summary, status`. `summary` is optional text for the
   component's `.txt`. Fill only the columns that apply to the domain;
   values are the app's snake_case enum values (e.g. `forearm_elbow`,
-  `theraband`, `isotonic`).
+  `resistance_band`, `isotonic`).
 - **Rows with any text in `status` are skipped forever.** The script fills
   `status` with `created <date>`, `exists: <path>` or `error: <message>`.
   Blank the cell to retry a row. The previous file is kept as
@@ -244,8 +257,76 @@ Run with `npm run add:dry` first, then `npm run add`.
   `/open` only accepts a path that resolves inside the assets root and is a
   directory; anything else is a 400. **Files** opens Chrome's own listing of the
   folder (view only). **Copy path** copies the absolute path for ⇧⌘G in Finder.
+- **`npm run dashboard:lan`** also makes it reachable from other computers on
+  the same Wi-Fi. They need the private link printed at startup
+  (`http://<this Mac's address>:4848/?key=…`, a new key each run); visiting it
+  once sets a cookie, and without it they get a 401. Remote visitors can browse
+  and use "+ Add component"; Finder / Files / Copy path act on this Mac's disk,
+  so they appear, and `/open` works, only on this Mac. macOS may ask once
+  whether to allow incoming connections for node: choose Allow.
 - `/add` and `/open` refuse requests whose `Origin` header is not this server,
   so another web page open in Chrome cannot drive them. Apart from `/add`
   (which only creates new component folders) the server writes nothing.
 - The same page is what `component_status.js` writes to `index.html`; opened via
   `file://` it has no Finder button (Chrome cannot open Finder from a page).
+
+## checklist.js
+
+Run with `npm run checklist`. Writes `checklist.html` into
+`~/Documents/Hand_Theracraft/component_status/` and opens it; print it or save
+it as a PDF from the browser.
+
+- **Only things to shoot.** A component is listed when it has no images in
+  `original/`, `bg_removed/` or `final/` (needs images), or needs a video and has
+  no video in any of those (needs video). Shot-but-unfinished work is left off.
+- **Which components need a video:** exercises do, splint/education/soft tissue
+  don't, unless the folder has a `scripts.json` saying otherwise:
+  `{ "video": false }` or `{ "video": true }`. Add one only for exceptions.
+- **`scripts.json` is for these scripts only.** It sits next to `meta.json`, but
+  the seeder never reads it, so nothing in it reaches the database. An invalid
+  file, an unknown key or a non-boolean `video` shows in the status `issues` and
+  is printed by the checklist run.
+- Grouped by domain, then by the folder levels (body part · exercise type, etc.).
+  Each row has a box for images and/or video and a blank notes column.
+- `--folder <root>`, `--out <dir>`, `--no-open`. Nothing under the asset root is
+  written.
+
+## audio_generator.js
+
+Three commands. Turns each component's summary into narration with the ElevenLabs voice **Sofia** and saves it as `audio/<name>_audio.mp3`. Settings (voice, model, pause length, speech rules) live in `lib/audio_config.js`.
+
+- **`npm run audio:dry`** — scan, run the spelling/grammar check, and preview exactly what Sofia would say plus the ElevenLabs character total. Changes nothing, creates no files.
+- **`npm run audio:fix`** — the same scan, then walks you through each suggestion: **y** writes the fix into the text file it came from, **s** skips it (you've seen it and it isn't an issue; the text stays as written), **c** cancels the run so you can address it yourself. Cancelling writes nothing for the component you were on; components already finished keep their fixes. Voices nothing. Needs a terminal.
+- **`npm run audio:go`** — scan and check everything first. **If anything is flagged, it lists it all and voices nothing** — run `audio:fix`, then `audio:go` again. Otherwise it voices every ready component.
+
+Details:
+
+- **Create-only.** A component is skipped if `audio/` already holds any `.mp3`, so existing Judith narration is never touched. The output is copied with fail-if-exists. To re-voice, move the old mp3 into `old_asset_storage/` by hand first.
+- **Only components that need audio:** a non-blank root summary `.txt` *and* a video (`.mp4`/`.mov`) in `original/` or `final/`. Everything else is listed under "Skipped" with the reason.
+- **Spoken text:** `audio/<name>_voiceover.txt` if it exists, otherwise the summary (first root `.txt`, same rule as the seeder). Never put the voiceover file in the component root — the seeder would take it as the summary.
+- **The check (Claude Opus 5.5) only reports.** The only time the script edits a summary is a **y** in `audio:fix`. Needs `ASSET_SCRIPTS_CLAUDE_API` in `.env`; costs a few cents across the whole tree.
+- **`audio/<name>_check_ok.txt` is a temporary review marker.** `audio:fix` writes it when you finish a component (every suggestion answered, or nothing flagged); it lists your y/s answers and a fingerprint of the text. `audio:go` treats a matching marker as approval (no re-check, so a skipped item can't block the run) and **deletes it once that component's mp3 is saved**. A marker you can see means "reviewed, not yet voiced". Editing the text after review breaks the fingerprint, so it is checked again. Ignored by the status script and the seeder (only `.mp3`/`.srt`/`.vtt` in `audio/` matter to them).
+- **One line = one instruction.** Each non-blank line is voiced separately and joined with `LINE_PAUSE_SEC` (1.0 s) of silence (ffmpeg). Blank lines don't add a longer pause.
+- **Speech rules are plain substitutions** (`SPEECH_RULES`): `/` → "or", `%`/`°` spelled out, brackets become a spoken aside, joint abbreviations spoken letter by letter (`MCP` → "M C P"). They change only what is spoken, never the summary.
+- **Sofia's saved default voice settings are used** (no `voice_settings` sent). Don't add a lower `speed` to slow her down — it changes how the voice sounds; fix pacing in the voice design instead.
+- **Costs ElevenLabs characters** (needs `ELEVENLABS_API_KEY`; `audio:dry` prints the total first). At most 2 requests run at once (the plan allows 3).
+- Captions are not generated — they stay manual in CapCut.
+- **One component:** add its folder name, e.g. `npm run audio:go bicep_curl` (or `-- --only bicep_curl`). Don't write `--bicep_curl` — npm treats `--` words as its own options. Limits any mode to one component; `--folder <root>` overrides the tree. Walks the domain folders only, so `old_asset_storage/` is never scanned.
+
+## video_encoder.js
+
+Encodes each component's master video for the web before seeding. The master stays in `final/` and is never touched; the web copy is written to `<component>/web/<same stem>.mp4`, which holds videos only and is the **only** folder the hthp seeder takes a video from (it never falls back to `final/`). Settings live in `lib/video_preset.js` so a future server-side encoder can reuse them: H.264 (`libx264`, preset slow, CRF 22), short side capped at 720px (never upscaled), `yuv420p`, AAC 96k, metadata stripped, `+faststart`. Needs `ffmpeg`/`ffprobe` on PATH.
+
+- **`npm run encode:dry`** — lists every master with its size, resolution, audio handling and the `web/` path it would write. Encodes nothing.
+- **`npm run encode`** — encodes every master that has no `web/` copy yet. Takes `--limit 3` to do a few for a spot-check, `--only <text>` to match on path, `--crf <n>` (lower = bigger/sharper), `--force`, `--folder <root>`. Pass flags after `--`, e.g. `npm run encode -- --limit 3`.
+
+Details:
+
+- **The only writes under the asset tree are new files inside `web/`** (and the `web/` folder itself). Nothing is deleted, moved or renamed.
+- **Create-only and resumable.** A master whose `web/` copy exists and is at least as new as the master is skipped, so a stopped run picks up where it left off. ffmpeg writes to `__<name>.partial.mp4` first (a `__` prefix, which every script and the seeder ignore) and renames it into place only when it finishes, so an interrupted encode never leaves a truncated file. The output then has its Finder "hidden" flag cleared explicitly: on this Mac something marks dot-named files hidden asynchronously, and the first full run left most `web/` videos invisible in Finder while present on disk.
+- **Stale copies are reported, not replaced.** A `web/` video older than its master (by mtime — the master was re-exported after the encode) is listed under "Stale" and skipped. `--force` re-encodes stale *and* existing copies; it is the one case where a file in `web/` is overwritten.
+- **Two videos in `web/`** is an error row: the script will not guess which one to replace. Keep exactly one.
+- **Silent audio is dropped.** A source with no audio track, or one whose loudest sample is at or below −70 dB, is encoded with no audio track.
+- **Domain folders only** (`Exercise`, `splint`, `education`, `soft_tissue`), same as `audio_generator.js`; `old_asset_storage/` and `misc_assets/` are not scanned.
+- **"Check these"** in the report flags HDR sources (colors can shift going to `yuv420p`) and any encode that came out no smaller than the master.
+- Time: about 10 s for the largest (37 MB) file on this Mac; the whole library takes a few minutes.

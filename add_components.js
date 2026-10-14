@@ -3,7 +3,7 @@
 // Reads <Hand_Theracraft>/component_status/new_components.csv. Every row whose
 // `status` cell is blank is validated against lib/seed_rules.js, checked for an
 // existing folder or title anywhere in the tree, and — if new — created as
-//   <Domain>/<level1>/<level2>/<slug>/{final,bg_removed,original,audio}/
+//   <Domain>/<level1>/<level2>/<slug>/{final,bg_removed,original,audio,web}/
 // with a meta.json (built from the row's values plus the generator's dosage
 // defaults) and a <slug>_summary.txt holding the optional `summary` column
 // (empty otherwise). The outcome is written back into the row's `status` cell
@@ -53,7 +53,7 @@ if (!fs.existsSync(CSV_PATH)) {
     console.log("Wrote a header-only template. Fill in one row per new component and re-run.");
   }
   console.log(`Columns: ${INTAKE_COLUMNS.join(", ")}`);
-  console.log("Example: wrist flexion with theraband,exercise,wrist,resistance,isotonic,theraband,,,,,,,");
+  console.log("Example: wrist flexion with resistance band,exercise,wrist,resistance,isotonic,resistance_band,,,,,,,");
   process.exit(0);
 }
 
