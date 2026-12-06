@@ -1,7 +1,10 @@
-// remove-bg-recursive.mjs
+// Walks Component_assets and fills empty bg_removed/ folders with
+// white-background JPGs made by Canva's background removal API.
 import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
+import { DEFAULT_ROOT, parseArgs } from "./lib/args.js";
+import { CanvaFatalError, removeBackgroundToWhiteJpg } from "./lib/canva.js";
 dotenv.config();
 
 const report = {
@@ -11,11 +14,10 @@ const report = {
   errors: [],
 };
 
-const ROOT_DIR = "/Users/dwhitty/Documents/Hand_Theracraft/Component_assets";
-const API_KEY = process.env.REMOVE_BG_API_KEY;
+const ROOT_DIR = parseArgs(process.argv.slice(2)).value("--folder") || DEFAULT_ROOT;
 
-if (!API_KEY) {
-  console.error("Missing REMOVE_BG_API_KEY environment variable");
+if (!process.env.CANVA_CLIENT_ID || !process.env.CANVA_CLIENT_SECRET) {
+  console.error("Missing CANVA_CLIENT_ID or CANVA_CLIENT_SECRET in .env");
   process.exit(1);
 }
 
@@ -33,7 +35,7 @@ function folderExists(folderPath) {
 }
 
 // Anything named `<name>.skip` or `<name>.skip.<ext>` is ignored (same rule as
-// lib/tree.js isSkipped). A `.skip.jpg` in original/ is never sent to remove.bg.
+// lib/tree.js isSkipped). A `.skip.jpg` in original/ is never sent to Canva.
 const SKIP_RE = /\.skip(\.[^.]*)?$/i;
 
 function isFolderEmpty(folderPath) {
@@ -44,38 +46,14 @@ function isFolderEmpty(folderPath) {
 
 async function removeBackground(inputPath, outputPath) {
   try {
-    const fileBuffer = await fs.promises.readFile(inputPath);
-    const fileBlob = new Blob([fileBuffer], { type: "image/jpeg" });
-
-    const formData = new FormData();
-    formData.append("size", "auto");
-    formData.append("format", "jpg");
-    formData.append("bg_color", "#FFFFFF");
-    formData.append("image_file", fileBlob, path.basename(inputPath));
-
-    const response = await fetch("https://api.remove.bg/v1.0/removebg", {
-      method: "POST",
-      headers: {
-        "X-Api-Key": API_KEY,
-      },
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      const msg = `${response.status} ${errorText}`;
-      console.error(`Failed for ${inputPath}: ${msg}`);
-      report.errors.push({ file: inputPath, reason: msg });
-      return false;
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    await fs.promises.writeFile(outputPath, Buffer.from(arrayBuffer));
+    await removeBackgroundToWhiteJpg(inputPath, outputPath);
     console.log(`Saved: ${outputPath}`);
     return true;
   } catch (error) {
     console.error(`Error processing ${inputPath}:`, error.message);
     report.errors.push({ file: inputPath, reason: error.message });
+    // Signed out or out of credits: no later photo can succeed, so stop the run.
+    if (error instanceof CanvaFatalError) throw error;
     return false;
   }
 }
@@ -189,7 +167,9 @@ walkDirectory(ROOT_DIR)
     writeReport();
   })
   .catch((error) => {
-    console.error("Fatal error:", error);
+    console.error("Stopped early:", error.message);
+    writeReport();
+    process.exitCode = 1;
   });
 
 function writeReport() {

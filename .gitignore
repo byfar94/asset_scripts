@@ -5,3 +5,4 @@ dist/
 *.md
 !README.md
 !BEHAVIORS.md
+.canva_tokens.json

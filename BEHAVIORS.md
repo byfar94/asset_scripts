@@ -9,7 +9,7 @@ into the **current working directory**.
 - **`.skip` parks anything.** A file or folder named `<name>.skip` or
   `<name>.skip.<ext>` (e.g. `old_take.skip.mp4`, `scratch_folder.skip.`) is
   invisible to every script here: not a component, not an asset, not an issue,
-  never sent to remove.bg, never converted. The status report lists what was
+  never sent to Canva, never converted. The status report lists what was
   skipped under "Tree notes". Note the hthp seeder has no such rule — it only
   ignores dot-prefixed names — so a `.skip` folder that still holds a
   `meta.json` would still be seeded; keep parked folders free of `meta.json`
@@ -106,13 +106,23 @@ Run with `npm run remap:dry` first, then `npm run remap`.
 
 ## bg_removal.js
 
-- **Costs remove.bg API credits** — one call per image. Requires
-  `REMOVE_BG_API_KEY` in `.env`; exits immediately if unset.
+- **Uses Canva's background removal API** (preview API) and **costs Canva AI
+  credits** — one removal per image. Requires `CANVA_CLIENT_ID` and
+  `CANVA_CLIENT_SECRET` in `.env`; exits immediately if unset.
+- Needs a one-time browser sign-in: `npm run canva:login` (`canva_auth.js`) saves
+  tokens to `.canva_tokens.json` (git-ignored). The script refreshes them itself;
+  run the login again if it reports the sign-in failed.
+- Each photo is uploaded to the Canva account and **the upload and the cutout stay
+  in that account's uploads**. The script does not delete them.
+- Stops the whole run early (report still written) if Canva says signed out,
+  not permitted, or out of credits.
 - Skips a component entirely if its `bg_removed/` is **non-empty**, and skips any
   individual output file that already exists. Existing outputs are never replaced.
 - Will **not create** a missing `bg_removed/` folder — it warns and moves on.
-- Only `.jpg`/`.jpeg` inputs. Output is flattened onto a white background.
-- Root path is hardcoded; no `--folder` override.
+- Only `.jpg`/`.jpeg` inputs. Canva returns a transparent PNG; `lib/flatten_white.swift`
+  flattens it onto white and saves the JPG (macOS only). Output is sRGB, where
+  the old remove.bg outputs kept the camera's Display P3 profile.
+- `--folder <path>` overrides the root, for rehearsing on a copy.
 
 ## rtf_to_txt.js
 

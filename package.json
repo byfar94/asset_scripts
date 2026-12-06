@@ -5,6 +5,7 @@
   "main": "bg_removal.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "canva:login": "node canva_auth.js",
     "status": "node component_status.js",
     "status:dry": "node component_status.js --dry-run",
     "todo": "node component_status.js --todo --dry-run",
