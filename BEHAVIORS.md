@@ -330,3 +330,18 @@ Details:
 - **Domain folders only** (`Exercise`, `splint`, `education`, `soft_tissue`), same as `audio_generator.js`; `old_asset_storage/` and `misc_assets/` are not scanned.
 - **"Check these"** in the report flags HDR sources (colors can shift going to `yuv420p`) and any encode that came out no smaller than the master.
 - Time: about 10 s for the largest (37 MB) file on this Mac; the whole library takes a few minutes.
+
+## finder_tags.js
+
+Colours component folders in Finder from `component_status`'s own check, so finished work shows at a glance. macOS only (uses `osascript`).
+
+- **`npm run tags:dry`** — lists every tag it would add or remove. Changes nothing.
+- **`npm run tags`** — applies them. Runs only when called; `npm run status` does not touch tags.
+
+Rules — only Green and Yellow are ever managed:
+
+- **Green** is added to a component whose seed status is `complete` and removed from one that is not.
+- **Red is yours** ("needs redo"). It is never added or removed, and a Red folder never gets Green even when complete; those are listed under "Complete but tagged Red".
+- **Yellow** is added to every `.skip` file or folder (parked items). It is never removed.
+- Every other tag on a folder is kept.
+- **The only change under the asset tree is the Finder tag list** (an extended attribute) of the items named in the report. Nothing is created, moved or deleted, and file contents and file dates are untouched. **A tagged folder's own modified date does change** (macOS updates it when the tag is written; nothing inside it changes). No script here reads folder dates — the encoder's stale check compares the video files themselves.

@@ -19,7 +19,9 @@
     "audio:fix": "node audio_generator.js --fix",
     "audio:go": "node audio_generator.js --go",
     "encode:dry": "node video_encoder.js --dry-run",
-    "encode": "node video_encoder.js"
+    "encode": "node video_encoder.js",
+    "tags:dry": "node finder_tags.js --dry-run",
+    "tags": "node finder_tags.js"
   },
   "author": "",
   "license": "ISC",
